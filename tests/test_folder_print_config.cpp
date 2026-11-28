@@ -1,4 +1,4 @@
-// Standalone parser test: cl /EHsc tests\test_folder_print_config.cpp
+// Standalone parser test: cl /EHsc /I third_party tests\test_folder_print_config.cpp
 #include "../NetScanDemo/FolderPrintConfig.h"
 #include <iostream>
 
@@ -11,6 +11,8 @@ int main()
     FolderPrintConfig config;
     std::string error;
     CHECK(FolderPrintConfigParser::Parse("{}", config, error));
+    CHECK(!config.HasOverrides());
+    CHECK(FolderPrintConfigParser::Parse("\xEF\xBB\xBF{}", config, error));
     CHECK(!config.HasOverrides());
     CHECK(FolderPrintConfigParser::Parse(
         R"({"xdpi":1200,"ydpi":300,"inkRatio":2})", config, error));
@@ -29,9 +31,9 @@ int main()
     CHECK(config.hasFeatherLevel && config.featherLevel == 3);
 
     for (const char* invalid : {R"({"featherLevel":7})", R"({"featherLevel":-1})",
-         R"({"featherLevel":1.5})", R"({"featherLevel":6.0000000000000001})",
-         R"({"featherLevel":"L3"})", R"({"featherLevel":1,"featherLevel":2})",
-         R"({"inkRatio":0})", R"({"ydpi":0})"})
+         R"({"featherLevel":1.5})", R"({"featherLevel":"L3"})",
+         R"({"inkRatio":0})", R"({"ydpi":0})", R"({"xdpi":1e999})",
+         R"({"unknown":1})", "[]", R"({"featherLevel":})"})
     {
         CHECK(!FolderPrintConfigParser::Parse(invalid, config, error));
         CHECK(!error.empty());

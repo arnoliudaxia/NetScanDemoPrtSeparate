@@ -85,6 +85,11 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <LinkIncremental>false</LinkIncremental>
   </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <PrecompiledHeader>Use</PrecompiledHeader>
@@ -189,6 +194,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <None Include="ReadMe.txt" />
+    <None Include="..\third_party\nlohmann\LICENSE.MIT" />
     <None Include="res\NetScanDemo.ico" />
     <None Include="res\NetScanDemo.rc2" />
   </ItemGroup>
@@ -207,6 +213,7 @@
     <ClInclude Include="NetScanDemo.h" />
     <ClInclude Include="NetScanDemoDlg.h" />
     <ClInclude Include="FolderPrintConfig.h" />
+    <ClInclude Include="..\third_party\nlohmann\json.hpp" />
     <ClInclude Include="PicScreen.h" />
     <ClInclude Include="Resource.h" />
     <ClInclude Include="RyTreeListCtl.h" />
