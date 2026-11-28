@@ -2055,6 +2055,8 @@ void CNetScanDemoDlg::OnBnClickedButtonLoadimg()
 				savedLayer.nYDPI = m_OriginalFolderPrintConfig.ydpi;
 			if (m_OriginalFolderPrintConfig.hasInkRatio)
 				savedLayer.nInkMultication = m_OriginalFolderPrintConfig.inkRatio;
+			if (m_OriginalFolderPrintConfig.hasFeatherLevel)
+				savedLayer.nFeatherMode = m_OriginalFolderPrintConfig.featherLevel;
 		}
 		pApp->SaveLayerParam(&savedLayer);
 	}
@@ -2668,12 +2670,14 @@ BOOL CNetScanDemoDlg::ApplyFolderPrintConfig(const CString& szRootPath, CString&
 	m_OriginalFolderPrintConfig.xdpi = g_PrtImgLayer.nXDPI;
 	m_OriginalFolderPrintConfig.ydpi = g_PrtImgLayer.nYDPI;
 	m_OriginalFolderPrintConfig.inkRatio = g_PrtImgLayer.nInkMultication;
+	m_OriginalFolderPrintConfig.featherLevel = g_PrtImgLayer.nFeatherMode;
 	if (config.hasXDpi) g_PrtImgLayer.nXDPI = config.xdpi;
 	if (config.hasYDpi) g_PrtImgLayer.nYDPI = config.ydpi;
 	if (config.hasInkRatio) g_PrtImgLayer.nInkMultication = config.inkRatio;
+	if (config.hasFeatherLevel) g_PrtImgLayer.nFeatherMode = config.featherLevel;
 	m_bFolderConfigApplied = TRUE;
-	WriteProcessLog(this, _T("文件夹临时设置：XDPI=%g，YDPI=%ld，墨量=%u倍；来源：%s"),
-		g_PrtImgLayer.nXDPI, g_PrtImgLayer.nYDPI, g_PrtImgLayer.nInkMultication,
+	WriteProcessLog(this, _T("文件夹临时设置：XDPI=%g，YDPI=%ld，墨量=%u，羽化等级=%u倍；来源：%s"),
+		g_PrtImgLayer.nXDPI, g_PrtImgLayer.nYDPI, g_PrtImgLayer.nInkMultication, g_PrtImgLayer.nFeatherMode,
 		static_cast<LPCTSTR>(szConfigPath));
 	UpdatePreviewImageInfo();
 	return TRUE;
@@ -2689,9 +2693,11 @@ void CNetScanDemoDlg::RestoreFolderPrintConfig()
 		g_PrtImgLayer.nYDPI = m_OriginalFolderPrintConfig.ydpi;
 	if (m_OriginalFolderPrintConfig.hasInkRatio)
 		g_PrtImgLayer.nInkMultication = m_OriginalFolderPrintConfig.inkRatio;
+	if (m_OriginalFolderPrintConfig.hasFeatherLevel)
+		g_PrtImgLayer.nFeatherMode = m_OriginalFolderPrintConfig.featherLevel;
 	m_bFolderConfigApplied = FALSE;
-	WriteProcessLog(this, _T("已恢复原图层设置：XDPI=%g，YDPI=%ld，墨量=%u倍"),
-		g_PrtImgLayer.nXDPI, g_PrtImgLayer.nYDPI, g_PrtImgLayer.nInkMultication);
+	WriteProcessLog(this, _T("已恢复原图层设置：XDPI=%g，YDPI=%ld，墨量=%u，羽化等级=%u倍"),
+		g_PrtImgLayer.nXDPI, g_PrtImgLayer.nYDPI, g_PrtImgLayer.nInkMultication, g_PrtImgLayer.nFeatherMode);
 	UpdatePreviewImageInfo();
 }
 

@@ -11,15 +11,17 @@ struct FolderPrintConfig
     bool hasXDpi;
     bool hasYDpi;
     bool hasInkRatio;
+    bool hasFeatherLevel;
     float xdpi;
     long ydpi;
     unsigned int inkRatio;
+    unsigned int featherLevel;
 
     FolderPrintConfig()
-        : hasXDpi(false), hasYDpi(false), hasInkRatio(false),
-          xdpi(0), ydpi(0), inkRatio(0) {}
+        : hasXDpi(false), hasYDpi(false), hasInkRatio(false), hasFeatherLevel(false),
+          xdpi(0), ydpi(0), inkRatio(0), featherLevel(0) {}
 
-    bool HasOverrides() const { return hasXDpi || hasYDpi || hasInkRatio; }
+    bool HasOverrides() const { return hasXDpi || hasYDpi || hasInkRatio || hasFeatherLevel; }
 };
 
 class FolderPrintConfigParser
@@ -72,8 +74,8 @@ private:
     }
     // Validate integral fields using their exact decimal representation, not
     // a rounded double (e.g. 8.0000000000000001 must not become inkRatio=8).
-    static bool PositiveInteger(const std::string& literal, unsigned long maximum,
-                                unsigned long& result)
+    static bool IntegerInRange(const std::string& literal, unsigned long minimum,
+                               unsigned long maximum, unsigned long& result)
     {
         if (literal.empty() || literal[0] == '-') return false;
         std::string digits;
@@ -103,7 +105,11 @@ private:
             if (negative) exponent = -exponent;
         }
         const size_t first = digits.find_first_not_of('0');
-        if (first == std::string::npos) return false;
+        if (first == std::string::npos)
+        {
+            result = 0;
+            return minimum == 0;
+        }
         digits.erase(0, first);
         const long long shift = exponent - fractionDigits;
         if (shift < 0)
@@ -126,7 +132,7 @@ private:
             if (digit > maximum || result > (maximum - digit) / 10) return false;
             result = result * 10 + digit;
         }
-        return result > 0;
+        return result >= minimum;
     }
     bool Number(double& value, std::string& literal)
     {
@@ -169,7 +175,7 @@ private:
                 {
                     const unsigned char ch = static_cast<unsigned char>(m_text[m_pos]);
                     if (ch < 0x20 || ch == '\\')
-                        return Fail("Use literal xdpi, ydpi and inkRatio setting names.");
+                        return Fail("Use literal xdpi, ydpi, inkRatio and featherLevel setting names.");
                     ++m_pos;
                 }
                 if (m_pos == m_text.size()) return Fail("Unterminated setting name.");
@@ -193,7 +199,7 @@ private:
                 {
                     if (config.hasYDpi) return Fail("Duplicate ydpi setting.");
                     unsigned long exact = 0;
-                    if (!PositiveInteger(literal, 2147483647UL, exact))
+                    if (!IntegerInRange(literal, 1UL, 2147483647UL, exact))
                         return Fail("ydpi must be an integer in [1, 2147483647].");
                     config.ydpi = static_cast<long>(exact);
                     config.hasYDpi = true;
@@ -202,12 +208,21 @@ private:
                 {
                     if (config.hasInkRatio) return Fail("Duplicate inkRatio setting.");
                     unsigned long exact = 0;
-                    if (!PositiveInteger(literal, 8UL, exact))
+                    if (!IntegerInRange(literal, 1UL, 8UL, exact))
                         return Fail("inkRatio must be an integer in [1, 8].");
                     config.inkRatio = static_cast<unsigned int>(exact);
                     config.hasInkRatio = true;
                 }
-                else return Fail("Only xdpi, ydpi and inkRatio settings are supported.");
+                else if (key == "featherLevel")
+                {
+                    if (config.hasFeatherLevel) return Fail("Duplicate featherLevel setting.");
+                    unsigned long exact = 0;
+                    if (!IntegerInRange(literal, 0UL, 6UL, exact))
+                        return Fail("featherLevel must be an integer in [0, 6].");
+                    config.featherLevel = static_cast<unsigned int>(exact);
+                    config.hasFeatherLevel = true;
+                }
+                else return Fail("Only xdpi, ydpi, inkRatio and featherLevel settings are supported.");
                 if (Take('}')) break;
                 if (!Take(',')) return Fail("Expected ',' or '}'.");
             }
