@@ -30,6 +30,7 @@
 #define IDC_BUTTON_STARTJOB             1005
 #define IDC_BUTTON_LOADIMG              1006
 #define IDC_BUTTON_START_PRINT          1007
+#define IDC_BUTTON_LOADIMG2             1007
 #define IDC_BUTTON_VT_SET               1008
 #define IDC_BUTTON_RELOADWAVE           1009
 #define IDC_BUTTON_SYS_PARAM            1010
@@ -67,7 +68,6 @@
 #define IDC_EDIT_LAYER_XOFF             1029
 #define IDC_EDIT_LAYER_YOFF             1030
 #define IDC_CHECK_Y_DOUBLE_DPI2         1030
-#define IDC_EDIT_LAYER_COLORCNT         1031
 #define IDC_EDIT_JOBID2                 1031
 #define IDC_EDIT_LAYERCNT               1031
 #define IDC_EDIT_LAYER_XDPI             1032
@@ -81,7 +81,6 @@
 #define IDC_EDIT_LAYER_DSTYSCALE        1040
 #define IDC_EDIT_LAYER_DENSITY          1041
 #define IDC_EDIT_LAYER_SCAN_SPD         1042
-#define IDC_COMBO_IMGTYPE               1043
 #define IDC_CHECK_DOUBLE                1044
 #define IDC_COMBO_SCAN_CTL              1045
 #define IDC_MFCEDITBROWSE_WAVE          1045
@@ -218,6 +217,7 @@
 #define IDC_STATIC_JOB_STATE_IMAGE      1187
 #define IDC_PROGRESS1                   1189
 #define IDC_PROGRESS_singlePass         1189
+#define IDC_STATIC16                    1191
 
 // Next default values for new objects
 // 
@@ -225,7 +225,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        149
 #define _APS_NEXT_COMMAND_VALUE         32771
-#define _APS_NEXT_CONTROL_VALUE         1191
+#define _APS_NEXT_CONTROL_VALUE         1192
 #define _APS_NEXT_SYMED_VALUE           118
 #endif
 #endif

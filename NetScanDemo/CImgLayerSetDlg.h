@@ -28,7 +28,6 @@ public:
 	int m_nPrtDir;
 	float m_fXPosOff;
 	float m_fPrtYOffet;
-	int m_nColorCnts;
 	float m_fXDPI;
 	long m_nYDPI;
 	int m_nStartPassInedx;
@@ -41,7 +40,6 @@ public:
 	float m_fLayerDensity;
 	float m_fLayerExtractDensity;
 	float m_fXScanSpd;
-	int m_nImgType;
 	int m_nScanCtlValue;
 	BOOL m_bDoubleDir;
 	BOOL m_bYReverse;

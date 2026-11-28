@@ -1654,23 +1654,6 @@ void CNetScanDemoDlg::OnBnClickedButtonStartjob()
 		if (m_bPrinting)
 			return;
 		UpdateData(TRUE);
-#ifdef _DEBUG
-		// 未加载数据且没有可预览图片时，使用调试数据；不覆盖已选的有效图片目录。
-		if (!m_bImageLoaded && m_PrintLayers.empty() && m_ImgPreView.m_hBmp == NULL)
-		{
-			m_szPrtFile = _T("C:\\Users\\ShanghaiTech\\Desktop\\打印文件\\喷头状态图 - 1280");
-			m_PrtFolderBrowse.SetWindowText(m_szPrtFile);
-			WriteProcessLog(this, _T("Debug：未加载图片数据，自动选择打印目录：%s"),
-				static_cast<LPCTSTR>(m_szPrtFile));
-		}
-#endif
-		if (g_PrtImgLayer.nImgType != 0)
-		{
-			RestoreFolderPrintConfig();
-			AfxMessageBox(_T("文件夹分层打印仅支持 BMP 图片类型，请先在图层设置中选择 BMP。"));
-			return;
-		}
-
 		CString szErr;
 		if (!ScanPrintRoot(m_szPrtFile, szErr))
 		{
@@ -2038,6 +2021,7 @@ BOOL CNetScanDemoDlg::LoadLayerData(const PrintLayerFolder& layer, CString& szEr
 
 	m_nPrtDataSize = layer.nDataSize;
 	m_nCurrentDataChannelCount = layer.nColorCount;
+	g_PrtImgLayer.nImgType = 0; // SDK format: BMP
 	g_PrtImgLayer.nColorCnts = layer.nColorCount;
 	g_PrtImgLayer.nBytesPerLine = layer.nBytesPerLine;
 	g_PrtImgLayer.nHeight = layer.nHeight;

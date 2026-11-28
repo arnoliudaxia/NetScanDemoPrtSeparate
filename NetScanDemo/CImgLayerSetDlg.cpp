@@ -18,7 +18,6 @@ CImgLayerSetDlg::CImgLayerSetDlg(CWnd* pParent /*=nullptr*/)
 	, m_nPrtDir(0)
 	, m_fXPosOff(0)
 	, m_fPrtYOffet(0)
-	, m_nColorCnts(1)
 	, m_fXDPI(720)
 	, m_nYDPI(600)
 	, m_nStartPassInedx(0)
@@ -31,7 +30,6 @@ CImgLayerSetDlg::CImgLayerSetDlg(CWnd* pParent /*=nullptr*/)
 	, m_fLayerDensity(1)
 	, m_fLayerExtractDensity(1)
 	, m_fXScanSpd(0)
-	, m_nImgType(0)
 	, m_nScanCtlValue(0)
 	, m_bDoubleDir(FALSE)
 	, m_bYReverse(FALSE)
@@ -58,7 +56,6 @@ void CImgLayerSetDlg::DoDataExchange(CDataExchange* pDX)
 	DDX_CBIndex(pDX, IDC_COMBO_PRT_DIR, m_nPrtDir);
 	DDX_Text(pDX, IDC_EDIT_LAYER_XOFF, m_fXPosOff);
 	DDX_Text(pDX, IDC_EDIT_LAYER_YOFF, m_fPrtYOffet);
-	DDX_Text(pDX, IDC_EDIT_LAYER_COLORCNT, m_nColorCnts);
 	DDX_Text(pDX, IDC_EDIT_LAYER_XDPI, m_fXDPI);
 	DDX_Text(pDX, IDC_EDIT_LAYER_YDPI, m_nYDPI);
 	DDX_Text(pDX, IDC_EDIT_LAYER_STARTPASS, m_nStartPassInedx);
@@ -71,7 +68,6 @@ void CImgLayerSetDlg::DoDataExchange(CDataExchange* pDX)
 	DDX_Text(pDX, IDC_EDIT_LAYER_DENSITY, m_fLayerDensity);
 	DDX_Text(pDX, IDC_EDIT_INTENSITY, m_fLayerExtractDensity);
 	DDX_Text(pDX, IDC_EDIT_LAYER_SCAN_SPD, m_fXScanSpd);
-	DDX_CBIndex(pDX, IDC_COMBO_IMGTYPE, m_nImgType);
 	DDX_CBIndex(pDX, IDC_COMBO_SCAN_CTL, m_nScanCtlValue);
 	DDX_Check(pDX, IDC_CHECK_DOUBLE, m_bDoubleDir);
 	DDX_Check(pDX, IDC_CHECK_REVERSEY, m_bYReverse);
@@ -104,11 +100,6 @@ void CImgLayerSetDlg::OnBnClickedOk()
 	g_PrtImgLayer.fPrtYOffet = m_fPrtYOffet;
 	g_PrtImgLayer.nInkMultication = m_nMulityInk + 1;
 	g_PrtImgLayer.nPassVolRate = m_nPassVol + 1;
-	if(m_nColorCnts<1)
-		m_nColorCnts=1;
-	else if(m_nColorCnts>16)
-		m_nColorCnts=16;
-	g_PrtImgLayer.nColorCnts = m_nColorCnts;
 	g_PrtImgLayer.nXDPI = m_fXDPI;
 	g_PrtImgLayer.nYDPI = m_nYDPI;
 	g_PrtImgLayer.nStartPassIndex = m_nStartPassInedx;
@@ -122,7 +113,6 @@ void CImgLayerSetDlg::OnBnClickedOk()
 	g_PrtImgLayer.fEdgeDensity = m_fLayerExtractDensity;
 	g_PrtImgLayer.fXScanSpd = m_fXScanSpd;
 	g_PrtImgLayer.nScanCtlValue = m_nScanCtlValue;
-	g_PrtImgLayer.nImgType = m_nImgType;
 	g_PrtImgLayer.nPrtFlag &= ~0xff;
 	if (m_bDoubleDir)
 		g_PrtImgLayer.nPrtFlag |= 0x1;
@@ -147,15 +137,11 @@ void CImgLayerSetDlg::OnBnClickedOk()
 BOOL CImgLayerSetDlg::OnInitDialog()
 {
 	CDialogEx::OnInitDialog();
-	CWnd* pColorCount = GetDlgItem(IDC_EDIT_LAYER_COLORCNT);
-	if (pColorCount)
-		pColorCount->EnableWindow(FALSE); // 颜色通道数由每层目录中的连续编号 BMP 自动确定
 	m_nLayerIndex = g_PrtImgLayer.nLayerIndex + 1;
 	m_nStartJetOff = g_PrtImgLayer.nStartJetOffset;
 	m_nPrtDir = g_PrtImgLayer.nPrtDir;
 	m_fXPosOff = g_PrtImgLayer.fPrtXOffet;
 	m_fPrtYOffet = g_PrtImgLayer.fPrtYOffet;
-	m_nColorCnts = g_PrtImgLayer.nColorCnts;
 	m_fXDPI = g_PrtImgLayer.nXDPI;
 	m_nYDPI = g_PrtImgLayer.nYDPI;
 	m_nStartPassInedx = g_PrtImgLayer.nStartPassIndex;
@@ -169,7 +155,6 @@ BOOL CImgLayerSetDlg::OnInitDialog()
 	m_fLayerExtractDensity = g_PrtImgLayer.fEdgeDensity;
 	m_fXScanSpd = g_PrtImgLayer.fXScanSpd;
 	m_nScanCtlValue = g_PrtImgLayer.nScanCtlValue;
-	m_nImgType = g_PrtImgLayer.nImgType;
 	m_bDoubleDir = (g_PrtImgLayer.nPrtFlag & 0x1) ? TRUE : FALSE;
 	m_bYReverse = (g_PrtImgLayer.nPrtFlag & 0x2) ? TRUE : FALSE;
 	m_bXInsert = (g_PrtImgLayer.nPrtFlag & 0x4) ? TRUE : FALSE;
@@ -194,6 +179,11 @@ BOOL CImgLayerSetDlg::OnInitDialog()
 	if (pFeatherLabel && m_ToolTip.GetSafeHwnd())
 	{
 		m_ToolTip.AddTool(pFeatherLabel, _T("羽化的作用是使 PASS 衔接的地方过度的更加自然，羽化的等级越高参与羽化的喷嘴数就越多，打印的效率越低"));
+	}
+	CWnd* pScanDirLabel = GetDlgItem(IDC_STATIC16);
+	if (pScanDirLabel && m_ToolTip.GetSafeHwnd())
+	{
+		m_ToolTip.AddTool(pScanDirLabel, _T("编码正方向（X运动方向编码逐渐增大）；编码负方向（X从远离零位的地方打过来）"));
 	}
 	CWnd* pGrayBits = GetDlgItem(IDC_CHECK_GRAYBITS);
 	if (pGrayBits && m_ToolTip.GetSafeHwnd())
