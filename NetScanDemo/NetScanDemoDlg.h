@@ -124,6 +124,7 @@ protected:
 public:
 	afx_msg void OnBnClickedButtonStartjob();
 	afx_msg void OnBnClickedButtonLoadimg();
+	afx_msg void OnBnClickedButtonLoadimg2();
 	static UINT PrintThread(LPVOID pvoid);
 	static UINT MonitorThread(LPVOID lpvoid);
 	static UINT SocketServerThread(LPVOID lpvoid);

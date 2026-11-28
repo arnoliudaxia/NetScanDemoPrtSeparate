@@ -37,6 +37,35 @@ CNetScanDemoApp::CNetScanDemoApp()
 CNetScanDemoApp theApp;
 
 
+static DWORD EnsurePopularDataFile(LPCTSTR path)
+{
+	const HANDLE file = ::CreateFile(path, GENERIC_WRITE, 0, NULL,
+		CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (file == INVALID_HANDLE_VALUE)
+	{
+		const DWORD error = ::GetLastError();
+		if (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS)
+		{
+			const DWORD attributes = ::GetFileAttributes(path);
+			if (attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY))
+				return ERROR_SUCCESS;
+		}
+		return error;
+	}
+
+	constexpr char initialJson[] = "{}\r\n";
+	constexpr DWORD size = sizeof(initialJson) - 1;
+	DWORD written = 0;
+	const BOOL success = ::WriteFile(file, initialJson, size, &written, NULL);
+	const DWORD error = !success ? ::GetLastError() :
+		(written == size ? ERROR_SUCCESS : ERROR_WRITE_FAULT);
+	::CloseHandle(file);
+	if (error != ERROR_SUCCESS)
+		::DeleteFile(path);
+	return error;
+}
+
+
 // CNetScanDemoApp initialization
 
 BOOL CNetScanDemoApp::InitInstance()
@@ -87,6 +116,15 @@ BOOL CNetScanDemoApp::InitInstance()
 			break;
 	}
 	m_szAppPath = szAppPath.Left(i + 1);
+	const CString popularDataPath = m_szAppPath + _T("popularData.json");
+	const DWORD popularDataError = EnsurePopularDataFile(popularDataPath);
+	if (popularDataError != ERROR_SUCCESS)
+	{
+		CString message;
+		message.Format(_T("无法创建 popularData.json（系统错误 %lu）：\r\n%s"),
+			popularDataError, static_cast<LPCTSTR>(popularDataPath));
+		AfxMessageBox(message, MB_OK | MB_ICONWARNING);
+	}
 	//////////////////////
 	CNetScanDemoDlg dlg;
 	dlg.m_szAppPath = m_szAppPath;

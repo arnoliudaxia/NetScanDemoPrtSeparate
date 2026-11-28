@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <limits>
 #include <objidl.h>
+#include <atlconv.h>
+#include <nlohmann/json.hpp>
 #include <vector>
 #include <string>
 #include "NetScanDemo.h"
@@ -1067,6 +1069,7 @@ BEGIN_MESSAGE_MAP(CNetScanDemoDlg, CDialogEx)
 	ON_WM_QUERYDRAGICON()
 	ON_BN_CLICKED(IDC_BUTTON_STARTJOB, &CNetScanDemoDlg::OnBnClickedButtonStartjob)
 	ON_BN_CLICKED(IDC_BUTTON_LOADIMG, &CNetScanDemoDlg::OnBnClickedButtonLoadimg)
+	ON_BN_CLICKED(IDC_BUTTON_LOADIMG2, &CNetScanDemoDlg::OnBnClickedButtonLoadimg2)
 	ON_BN_CLICKED(IDC_BUTTON_RELOADWAVE, &CNetScanDemoDlg::OnBnClickedButtonReloadwave)
 	ON_BN_CLICKED(IDC_BUTTON_VT_SET, &CNetScanDemoDlg::OnBnClickedButtonVtSet)
 	ON_BN_CLICKED(IDC_BUTTON_CALI, &CNetScanDemoDlg::OnBnClickedButtonCali)
@@ -1689,6 +1692,7 @@ void CNetScanDemoDlg::OnBnClickedButtonStartjob()
 			m_bImageLoaded = FALSE;
 			m_PrtFolderBrowse.EnableWindow(FALSE);
 			GetDlgItem(IDC_BUTTON_LOADIMG)->EnableWindow(FALSE);
+			GetDlgItem(IDC_BUTTON_LOADIMG2)->EnableWindow(FALSE);
 			GetDlgItem(IDC_BUTTON_STARTJOB)->SetWindowText(_T("停止任务"));
 			g_PrtImgLayer.nLayerIndex = -1;
 			WriteProcessLog(this, _T("启动顺序打印线程：图层数=%d"), m_nJobImgLayerCnts);
@@ -2418,6 +2422,7 @@ void CNetScanDemoDlg::UpdateButtonState()
 		pWnd->SetWindowText(m_bJobStarted?_T("结束任务"):_T("启动任务"));
 	m_PrtFolderBrowse.EnableWindow(TRUE);
 	GetDlgItem(IDC_BUTTON_LOADIMG)->EnableWindow(TRUE);
+	GetDlgItem(IDC_BUTTON_LOADIMG2)->EnableWindow(TRUE);
 	GetDlgItem(IDC_BUTTON_STARTJOB)->EnableWindow(TRUE);
 }
 
@@ -2722,6 +2727,120 @@ void CNetScanDemoDlg::UpdatePreviewImageInfo()
 	else
 		m_szImageInfo2Base = _T("请选择包含 1\\1.bmp 的打印根文件夹");
 	UpdateImageInfo2();
+}
+
+static bool SavePopularData(const CString& directory, const CString& path,
+	const std::string& text)
+{
+	TCHAR tempPath[MAX_PATH] = {};
+	if (!::GetTempFileName(directory, _T("pdt"), 0, tempPath))
+		return false;
+	try
+	{
+		CFile file(tempPath, CFile::modeWrite | CFile::shareExclusive);
+		file.Write(text.data(), static_cast<UINT>(text.size()));
+		file.Close();
+		if (::MoveFileEx(tempPath, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+			return true;
+	}
+	catch (CFileException* error)
+	{
+		error->Delete();
+	}
+	::DeleteFile(tempPath);
+	return false;
+}
+
+void CNetScanDemoDlg::OnBnClickedButtonLoadimg2()
+{
+	if (m_bCheckingPythonConnection || m_bClosing || m_bJobStarted || m_bPrinting)
+		return;
+
+	constexpr UINT maxPopularDataSize = 1024 * 1024;
+	const CString configPath = m_szAppPath + _T("popularData.json");
+	nlohmann::json config = nlohmann::json::object();
+	try
+	{
+		CFile file;
+		CFileException error;
+		if (file.Open(configPath, CFile::modeRead | CFile::shareDenyWrite, &error))
+		{
+			const auto length = file.GetLength();
+			if (length > maxPopularDataSize)
+			{
+				AfxMessageBox(_T("popularData.json 不能超过 1 MB。"));
+				return;
+			}
+			std::string text(static_cast<size_t>(length), '\0');
+			if (length != 0 && file.Read(&text[0], static_cast<UINT>(length)) != length)
+			{
+				AfxMessageBox(_T("无法完整读取 popularData.json。"));
+				return;
+			}
+			config = nlohmann::json::parse(text, nullptr, false);
+			if (!config.is_object())
+			{
+				AfxMessageBox(_T("popularData.json 必须是有效的 JSON 对象。"));
+				return;
+			}
+		}
+		else if (error.m_cause != CFileException::fileNotFound)
+		{
+			AfxMessageBox(_T("无法读取 popularData.json。"));
+			return;
+		}
+	}
+	catch (CFileException* error)
+	{
+		error->Delete();
+		AfxMessageBox(_T("无法读取 popularData.json。"));
+		return;
+	}
+
+	CString folderPath;
+	const auto saved = config.find("statusImgPath");
+	if (saved != config.end())
+	{
+		if (!saved->is_string())
+		{
+			AfxMessageBox(_T("popularData.json 中的 statusImgPath 必须是路径字符串。"));
+			return;
+		}
+		const auto& utf8Path = saved->get_ref<const std::string&>();
+		if (utf8Path.empty() || utf8Path.find('\0') != std::string::npos)
+		{
+			AfxMessageBox(_T("popularData.json 中的 statusImgPath 无效。"));
+			return;
+		}
+		const CA2W widePath(utf8Path.c_str(), CP_UTF8);
+		folderPath = CW2T(widePath);
+		const DWORD attributes = ::GetFileAttributes(folderPath);
+		if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_DIRECTORY))
+		{
+			AfxMessageBox(_T("找不到 statusImgPath 指定的文件夹，请检查 popularData.json。"));
+			return;
+		}
+	}
+	else
+	{
+		CFolderPickerDialog picker(nullptr, OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR, this);
+		picker.m_ofn.lpstrTitle = _T("选择喷头状态图的打印根文件夹");
+		if (picker.DoModal() != IDOK)
+			return;
+		folderPath = picker.GetPathName();
+		const CT2W widePath(folderPath);
+		const CW2A utf8Path(widePath, CP_UTF8);
+		config["statusImgPath"] = static_cast<const char*>(utf8Path);
+		const std::string text = config.dump(2) + "\n";
+		if (text.size() > maxPopularDataSize || !SavePopularData(m_szAppPath, configPath, text))
+		{
+			AfxMessageBox(_T("无法将 statusImgPath 保存到 popularData.json。"));
+			return;
+		}
+	}
+
+	// The single-line edit sends EN_CHANGE, reusing the normal folder loading path.
+	m_PrtFolderBrowse.SetWindowText(folderPath);
 }
 
 void CNetScanDemoDlg::OnEnChangeMfcPrtFilePath()
