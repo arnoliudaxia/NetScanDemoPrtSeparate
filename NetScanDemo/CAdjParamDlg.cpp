@@ -9,7 +9,6 @@
 // CAdjParamDlg 对话框
 extern RYUSR_PARAM g_sysParam;
 extern RYCalbrationParam g_Calbration;
-extern LPPRINTER_INFO g_pSysInfo;
 IMPLEMENT_DYNAMIC(CAdjParamDlg, CDialogEx)
 
 UINT PrtStatueType = 0;
@@ -19,10 +18,10 @@ CAdjParamDlg::CAdjParamDlg(CWnd* pParent /*=nullptr*/)
 	, m_nXGoffset(0)
 	, m_nClrIndex(0)
 	, m_nGGroupIndex(0)
-	, m_nGDir(0)
+	, m_nGDir(1) // Positive direction
 	, m_nGIClrIndex(0)
 	, m_nGIGroupIndex(0)
-	, m_nGIGDir(0)
+	, m_nGIGDir(1) // Positive direction
 	, m_nGIJetIndex(0)
 	, m_nGIXoffset(0)
 	, m_nBiDirEncPrtOff(0)
@@ -98,7 +97,7 @@ void CAdjParamDlg::InitGroupList()
 		szTxt.Format(_T("G-%d"), g + 1);
 		hColorItem = m_GoupList.m_childTree.InsertItem(szTxt, 1, 1, hRoot, TVI_LAST);
 		for (int c = 0; c < MAX_COLORS; c++) {
-			szText.Format(_T("%d"), (int)(g_sysParam.nPhgXGroupOff[c][g][0]*g_Calbration.fxadjdpi)/(g_pSysInfo->nXSysEncDPI));
+			szText.Format(_T("%d"), g_sysParam.nPhgXGroupOff[c][g][m_nGDir]);
 			m_GoupList.SetItemText(hColorItem, c + 1, szText);
 		}
 		m_GoupList.m_childTree.Expand(hColorItem, TVE_EXPAND);
@@ -125,7 +124,7 @@ void CAdjParamDlg::InitGIGroupList()
 			szTxt.Format(_T("Jet-%d"), j + 1);
 			hJetItem = m_GIList.m_childTree.InsertItem(szTxt, 1, 1, hGroupItem, TVI_LAST);
 			for (int c = 0; c < MAX_COLORS; c++) {
-				szText.Format(_T("%d"), (int)(g_sysParam.nPhgJetRowOff[c][g][j][0]*g_Calbration.fxadjdpi)/(g_pSysInfo->nXSysEncDPI));
+				szText.Format(_T("%d"), g_sysParam.nPhgJetRowOff[c][g][j][m_nGIGDir]);
 				m_GIList.SetItemText(hJetItem, c + 1, szText);
 			}
 			m_GoupList.m_childTree.Expand(hJetItem, TVE_EXPAND);
@@ -163,7 +162,7 @@ void CAdjParamDlg::UpdateGIGroupList()
 			}
 			hJetItem = m_GIList.GetNextSiblingItem(hJetItem);
 		}
-		hGroupItem = m_GoupList.GetNextSiblingItem(hGroupItem);
+		hGroupItem = m_GIList.GetNextSiblingItem(hGroupItem);
 	}
 }
 
@@ -217,7 +216,7 @@ BOOL CAdjParamDlg::OnInitDialog()
 		pComboBox->AddString(szText);
 		szText.Format(_T("正方向"));
 		pComboBox->AddString(szText);
-		pComboBox->SetCurSel(0);
+		pComboBox->SetCurSel(m_nGDir);
 	}
 	pComboBox = (CComboBox*)GetDlgItem(IDC_COMBO_GIDIR);
 	if (pComboBox) {
@@ -226,7 +225,7 @@ BOOL CAdjParamDlg::OnInitDialog()
 		pComboBox->AddString(szText);
 		szText.Format(_T("正方向"));
 		pComboBox->AddString(szText);
-		pComboBox->SetCurSel(0);
+		pComboBox->SetCurSel(m_nGIGDir);
 	}
 	pComboBox = (CComboBox*)GetDlgItem(IDC_COMBO_GIJET);
 	if (pComboBox) {
@@ -237,58 +236,60 @@ BOOL CAdjParamDlg::OnInitDialog()
 		}
 		pComboBox->SetCurSel(0);
 	}
-	m_nBiDirEncPrtOff = (int)((g_sysParam.nBiDirEncPrtOff*g_Calbration.fxadjdpi)/(g_pSysInfo->nXSysEncDPI));
+	m_nBiDirEncPrtOff = g_sysParam.nBiDirEncPrtOff;
 	CopyMemory(&m_calParam, &g_Calbration, sizeof(RYCalbrationParam));
 	UpdateData(FALSE);
 	return TRUE;  // return TRUE unless you set the focus to a control
 				  // 异常: OCX 属性页应返回 FALSE
 }
 
-extern LPPRINTER_INFO g_pSysInfo;
 void CAdjParamDlg::OnBnClickedButtonGroupOffset()
 {
-	
-	UpdateData();
-	int XGoffset = (int)g_pSysInfo->nXSysEncDPI/g_Calbration.fxadjdpi * m_nXGoffset;
-	g_sysParam.nPhgXGroupOff[m_nClrIndex][m_nGGroupIndex][m_nGDir] = XGoffset;
+	if (!UpdateData(TRUE))
+		return;
+	if (m_nClrIndex == CB_ERR || m_nGGroupIndex == CB_ERR || m_nGDir == CB_ERR)
+	{
+		AfxMessageBox(_T("请选择颜色、组和方向。"));
+		return;
+	}
+	g_sysParam.nPhgXGroupOff[m_nClrIndex][m_nGGroupIndex][m_nGDir] = m_nXGoffset;
 	UpdateGroupList();
-
-
 }
 
 
 void CAdjParamDlg::OnBnClickedButtonGigroupOffset()
 {
-	
-	UpdateData();
-	int GIXoffset = g_pSysInfo->nXSysEncDPI/g_Calbration.fxadjdpi * m_nGIXoffset;
-	g_sysParam.nPhgJetRowOff[m_nGIClrIndex][m_nGIGroupIndex][m_nGIJetIndex][m_nGIGDir] = GIXoffset;
+	if (!UpdateData(TRUE))
+		return;
+	if (m_nGIClrIndex == CB_ERR || m_nGIGroupIndex == CB_ERR || m_nGIJetIndex == CB_ERR || m_nGIGDir == CB_ERR)
+	{
+		AfxMessageBox(_T("请选择颜色、组、列和方向。"));
+		return;
+	}
+	g_sysParam.nPhgJetRowOff[m_nGIClrIndex][m_nGIGroupIndex][m_nGIJetIndex][m_nGIGDir] = m_nGIXoffset;
 	UpdateGIGroupList();
 }
 
 
 void CAdjParamDlg::OnCbnSelchangeComboGidir()
 {
-	
-	UpdateData();
-	UpdateGIGroupList();
+	if (UpdateData(TRUE) && m_nGIGDir != CB_ERR)
+		UpdateGIGroupList();
 }
 
 
 void CAdjParamDlg::OnCbnSelchangeComboGdir()
 {
-	
-	UpdateData();
-	UpdateGroupList();
+	if (UpdateData(TRUE) && m_nGDir != CB_ERR)
+		UpdateGroupList();
 }
 
 
 void CAdjParamDlg::OnBnClickedOk()
 {
-	
-	UpdateData();
-	int  BiDirEncPrtOff =  g_pSysInfo->nXSysEncDPI/g_Calbration.fxadjdpi * m_nBiDirEncPrtOff;
-	g_sysParam.nBiDirEncPrtOff = BiDirEncPrtOff;
+	if (!UpdateData(TRUE))
+		return;
+	g_sysParam.nBiDirEncPrtOff = m_nBiDirEncPrtOff;
 
 	CDialogEx::OnOK();
 }

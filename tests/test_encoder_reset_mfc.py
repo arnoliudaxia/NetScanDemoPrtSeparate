@@ -162,7 +162,6 @@ public:
     BOOL m_bPrinting = FALSE;
     BOOL m_bCheckingPythonConnection = FALSE;
     void* m_pSocketPressInkRequest = nullptr;
-    BOOL m_bAutoPressInkActive = FALSE;
     BOOL m_bDeviceInitialized = TRUE;
     BOOL m_bAirInkDialogOpen = FALSE;
     BOOL m_bPressInkOutputUnknown = FALSE;
@@ -247,10 +246,9 @@ static void setBusy(CNetScanDemoDlg& dlg, int flag) {
     if (flag == 1) dlg.m_bPrinting = TRUE;
     if (flag == 2) dlg.m_bCheckingPythonConnection = TRUE;
     if (flag == 3) dlg.m_pSocketPressInkRequest = &systemInfo;
-    if (flag == 4) dlg.m_bAutoPressInkActive = TRUE;
 }
 static void busy_guards() {
-    for (int flag = 0; flag < 5; ++flag) {
+    for (int flag = 0; flag < 4; ++flag) {
         clearEnvironment();
         CNetScanDemoDlg idle;
         setBusy(idle, flag);

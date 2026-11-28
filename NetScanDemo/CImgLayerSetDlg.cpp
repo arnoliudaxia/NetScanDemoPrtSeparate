@@ -180,11 +180,6 @@ BOOL CImgLayerSetDlg::OnInitDialog()
 	{
 		m_ToolTip.AddTool(pFeatherLabel, _T("羽化的作用是使 PASS 衔接的地方过度的更加自然，羽化的等级越高参与羽化的喷嘴数就越多，打印的效率越低"));
 	}
-	CWnd* pScanDirLabel = GetDlgItem(IDC_STATIC16);
-	if (pScanDirLabel && m_ToolTip.GetSafeHwnd())
-	{
-		m_ToolTip.AddTool(pScanDirLabel, _T("编码正方向（X运动方向编码逐渐增大）；编码负方向（X从远离零位的地方打过来）"));
-	}
 	CWnd* pGrayBits = GetDlgItem(IDC_CHECK_GRAYBITS);
 	if (pGrayBits && m_ToolTip.GetSafeHwnd())
 	{

@@ -99,10 +99,6 @@ public:
 	SocketPressInkRequest* m_pSocketPressInkRequest;
 	DWORD m_dwSocketPressInkStartTick;
 	DWORD m_dwSocketPressInkDuration;
-	BOOL m_bAutoPressInkEnabled;
-	BOOL m_bAutoPressInkActive;
-	DWORD m_dwAutoPressInkStartTick;
-	DWORD m_dwAutoPressInkNextTick;
 	BOOL m_bImageLoaded;
 	BOOL m_bFolderConfigApplied;
 	FolderPrintConfig m_OriginalFolderPrintConfig;
@@ -170,9 +166,6 @@ public:
 	afx_msg void OnBnClickedButton1();
 	afx_msg void OnBnClickedButton3();
 	afx_msg void OnBnClickedButton4();
-	afx_msg void OnBnClickedButton2();
-	void StopAutoPressInk(BOOL bDisableSchedule);
-	void UpdateAutoPressInkButton();
 	afx_msg void OnBnClickedCheckCloseVtMonitor();
 	afx_msg void OnBnClickedCheckCloseVtMonitor2();
 	afx_msg void OnStnClickedStaticRipView();

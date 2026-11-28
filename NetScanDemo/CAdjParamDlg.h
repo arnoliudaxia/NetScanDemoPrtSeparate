@@ -23,7 +23,7 @@ protected:
 	DECLARE_MESSAGE_MAP()
 public:
 	virtual BOOL OnInitDialog();
-	float m_nXGoffset;
+	int m_nXGoffset;
 	int m_nClrIndex;
 	int m_nGGroupIndex;
 	int m_nGDir;
@@ -32,7 +32,7 @@ public:
 	int m_nGIGroupIndex;
 	int m_nGIGDir;
 	int m_nGIJetIndex;
-	float m_nGIXoffset;
+	int m_nGIXoffset;
 	BOOL m_bPrinting;
 	BOOL m_bStop;
 	afx_msg void OnBnClickedButtonGigroupOffset();
@@ -45,7 +45,7 @@ public:
 	void UpdateGIGroupList();
 	afx_msg void OnCbnSelchangeComboGidir();
 	afx_msg void OnCbnSelchangeComboGdir();
-	float m_nBiDirEncPrtOff;
+	int m_nBiDirEncPrtOff;
 	afx_msg void OnBnClickedOk();
 	afx_msg void OnBnClickedButtonLackJet();
 	RYCalbrationParam m_calParam;

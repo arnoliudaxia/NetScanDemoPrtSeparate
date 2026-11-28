@@ -30,9 +30,6 @@
 #define WM_SOCKET_ENCODER_CONTROL (WM_APP + 7)
 
 static const UINT_PTR SOCKET_PRESS_INK_TIMER_ID = 0x1200;
-static const UINT_PTR AUTO_PRESS_INK_TIMER_ID = 0x1201;
-static const DWORD AUTO_PRESS_INK_INTERVAL_MS = 60 * 1000;
-static const DWORD AUTO_PRESS_INK_DURATION_MS = 1000;
 
 BEGIN_MESSAGE_MAP(CPngStaticCtrl, CStatic)
 	ON_WM_PAINT()
@@ -330,7 +327,7 @@ BOOL CNetScanDemoDlg::EnsurePythonCommunication()
 		AfxMessageBox(_T("Python正在执行重置编码流程，请等待完成或在Python端停止后再启动任务。"));
 		return FALSE;
 	}
-	if (m_pSocketPressInkRequest != NULL || m_bAutoPressInkActive)
+	if (m_pSocketPressInkRequest != NULL)
 	{
 		AfxMessageBox(_T("当前正在压墨，请等待压墨完成后再启动打印任务。"));
 		return FALSE;
@@ -393,7 +390,7 @@ BOOL CNetScanDemoDlg::EnsurePythonCommunication()
 		WriteProcessLog(this, _T("编码器复位预约尚未释放，打印任务未启动"));
 		return FALSE;
 	}
-	if (m_pSocketPressInkRequest != NULL || m_bAutoPressInkActive)
+	if (m_pSocketPressInkRequest != NULL)
 	{
 		WriteProcessLog(this, _T("通信检查期间开始压墨，打印任务未启动"));
 		AfxMessageBox(_T("当前正在压墨，请等待压墨完成后再启动打印任务。"));
@@ -1030,10 +1027,6 @@ CNetScanDemoDlg::CNetScanDemoDlg(CWnd* pParent /*=NULL*/)
 	m_pSocketPressInkRequest = NULL;
 	m_dwSocketPressInkStartTick = 0;
 	m_dwSocketPressInkDuration = 0;
-	m_bAutoPressInkEnabled = FALSE;
-	m_bAutoPressInkActive = FALSE;
-	m_dwAutoPressInkStartTick = 0;
-	m_dwAutoPressInkNextTick = 0;
 	m_nPrtRevColumn = 0;
 	m_nPrtEncoderVal = 0;
 	m_nJobImgLayerCnts=1;
@@ -1085,7 +1078,6 @@ BEGIN_MESSAGE_MAP(CNetScanDemoDlg, CDialogEx)
 	ON_BN_CLICKED(IDC_BUTTON1, &CNetScanDemoDlg::OnBnClickedButton1)
 	ON_BN_CLICKED(IDC_BUTTON3, &CNetScanDemoDlg::OnBnClickedButton3)
 	ON_BN_CLICKED(IDC_BUTTON4, &CNetScanDemoDlg::OnBnClickedButton4)
-	ON_BN_CLICKED(IDC_BUTTON2, &CNetScanDemoDlg::OnBnClickedButton2)
 	ON_BN_CLICKED(IDC_CHECK_CLOSE_VT_MONITOR, &CNetScanDemoDlg::OnBnClickedCheckCloseVtMonitor)
 	ON_BN_CLICKED(IDC_CHECK_CLOSE_VT_MONITOR2, &CNetScanDemoDlg::OnBnClickedCheckCloseVtMonitor2)
 	ON_STN_CLICKED(IDC_STATIC_RIP_VIEW, &CNetScanDemoDlg::OnStnClickedStaticRipView)
@@ -1378,7 +1370,6 @@ LPRY_EXTFUN_RFIDOpen          RY_RFIDOpen = NULL;
 BOOL CNetScanDemoDlg::OnInitDialog()
 {
 	CDialogEx::OnInitDialog();
-	UpdateAutoPressInkButton();
 	m_JobStateImage.LoadPngResource(IDB_PNG1);
 	m_JobStateImage.ShowWindow(SW_HIDE);
 	SetDlgItemText(IDC_STATIC_ImageInfo3, _T("PASS数量: --"));
@@ -2868,7 +2859,6 @@ void CNetScanDemoDlg::OnDestroy()
 	m_bClosing = TRUE;
 	if (!m_bPrinting)
 		RestoreFolderPrintConfig();
-	StopAutoPressInk(TRUE);
 	if (m_pSocketPressInkRequest != NULL)
 	{
 		KillTimer(SOCKET_PRESS_INK_TIMER_ID);
@@ -2935,115 +2925,7 @@ void CNetScanDemoDlg::OnTimer(UINT_PTR nIDEvent)
 			SetEvent(pRequest->hCompletedEvent);
 		}
 	}
-	else if (nIDEvent == AUTO_PRESS_INK_TIMER_ID && m_bAutoPressInkEnabled)
-	{
-		const DWORD dwNow = GetTickCount();
-		if (m_bAutoPressInkActive)
-		{
-			if (dwNow - m_dwAutoPressInkStartTick >= AUTO_PRESS_INK_DURATION_MS)
-			{
-				m_bAutoPressInkActive = FALSE;
-				const BOOL bStopped = MVT_SetOutPut(0, 0x8, false);
-				m_bPressInkOutputUnknown = !bStopped;
-				WriteProcessLog(this, bStopped
-					? _T("自动压墨完成：J62已关闭")
-					: _T("自动压墨结束，但关闭J62失败"));
-			}
-		}
-		else if (m_bJobStarted || m_bPrinting || m_pSocketPressInkRequest != NULL ||
-			m_nEncoderResetToken != 0)
-		{
-			// 只有连续空闲满60秒才执行，打印或Socket压墨期间重新计算空闲时间。
-			m_dwAutoPressInkNextTick = dwNow + AUTO_PRESS_INK_INTERVAL_MS;
-		}
-		else if (static_cast<LONG>(dwNow - m_dwAutoPressInkNextTick) >= 0)
-		{
-			if (MVT_SetOutPut(0, 0x8, true))
-			{
-				m_bAutoPressInkActive = TRUE;
-				m_dwAutoPressInkStartTick = dwNow;
-				m_dwAutoPressInkNextTick = dwNow + AUTO_PRESS_INK_INTERVAL_MS;
-				WriteProcessLog(this, _T("自动压墨开始：J62打开，持续1秒"));
-			}
-			else
-			{
-				KillTimer(AUTO_PRESS_INK_TIMER_ID);
-				m_bAutoPressInkEnabled = FALSE;
-				WriteProcessLog(this, _T("自动压墨已停止：无法打开J62"));
-				AfxMessageBox(_T("自动压墨启动失败：无法打开J62。"));
-			}
-		}
-		UpdateAutoPressInkButton();
-	}
 	CDialogEx::OnTimer(nIDEvent);
-}
-
-void CNetScanDemoDlg::UpdateAutoPressInkButton()
-{
-	CWnd* pButton = GetDlgItem(IDC_BUTTON2);
-	if (pButton == NULL)
-		return;
-
-	CString szText;
-	if (!m_bAutoPressInkEnabled)
-		szText = _T("闲置自动压墨");
-	else if (m_bAutoPressInkActive)
-		szText = _T("取消（压墨中）");
-	else if (m_bJobStarted || m_bPrinting)
-		szText = _T("取消（打印中）");
-	else if (m_pSocketPressInkRequest != NULL)
-		szText = _T("取消（等待）");
-	else
-	{
-		const DWORD dwNow = GetTickCount();
-		const LONG nRemainMilliseconds = static_cast<LONG>(m_dwAutoPressInkNextTick - dwNow);
-		const DWORD nRemainSeconds = nRemainMilliseconds > 0
-			? (static_cast<DWORD>(nRemainMilliseconds) + 999) / 1000
-			: 0;
-		szText.Format(_T("取消（%u秒）"), nRemainSeconds);
-	}
-	pButton->SetWindowText(szText);
-}
-
-void CNetScanDemoDlg::StopAutoPressInk(BOOL bDisableSchedule)
-{
-	if (bDisableSchedule)
-	{
-		KillTimer(AUTO_PRESS_INK_TIMER_ID);
-		m_bAutoPressInkEnabled = FALSE;
-	}
-	if (m_bAutoPressInkActive)
-	{
-		m_bPressInkOutputUnknown = !MVT_SetOutPut(0, 0x8, false);
-		m_bAutoPressInkActive = FALSE;
-		WriteProcessLog(this, m_bPressInkOutputUnknown
-			? _T("自动压墨取消，但关闭J62失败：禁止编码器复位，请检查输出并重新初始化设备")
-			: _T("自动压墨已取消：J62已关闭"));
-	}
-	UpdateAutoPressInkButton();
-}
-
-void CNetScanDemoDlg::OnBnClickedButton2()
-{
-	if (m_bAutoPressInkEnabled)
-	{
-		StopAutoPressInk(TRUE);
-		WriteProcessLog(this, _T("按钮操作：已关闭闲置自动压墨"));
-		return;
-	}
-
-	m_bAutoPressInkEnabled = TRUE;
-	m_bAutoPressInkActive = FALSE;
-	m_dwAutoPressInkNextTick = GetTickCount() + AUTO_PRESS_INK_INTERVAL_MS;
-	if (SetTimer(AUTO_PRESS_INK_TIMER_ID, 200, NULL) == 0)
-	{
-		m_bAutoPressInkEnabled = FALSE;
-		UpdateAutoPressInkButton();
-		AfxMessageBox(_T("无法启动自动压墨定时器。"));
-		return;
-	}
-	WriteProcessLog(this, _T("按钮操作：已启用闲置自动压墨，每空闲60秒压墨1秒"));
-	UpdateAutoPressInkButton();
 }
 
 #include "CAirInkDialog.h"
@@ -3084,7 +2966,7 @@ void CNetScanDemoDlg::OnBnClickedButton1()
 {
 	
 	
-	DEV_GenAllRegReport("D:\\ROYAL\\3DSCAN\\");
+	DEV_GenAllRegReport("D:\\CloudMusic\\");
 }
 
 
@@ -3202,7 +3084,7 @@ LRESULT CNetScanDemoDlg::OnSocketEncoderControl(WPARAM wParam, LPARAM lParam)
 		return 0;
 	}
 	if (m_bJobStarted || m_bPrinting || m_bCheckingPythonConnection ||
-		m_pSocketPressInkRequest != NULL || m_bAutoPressInkActive ||
+		m_pSocketPressInkRequest != NULL ||
 		m_bAirInkDialogOpen || m_bPressInkOutputUnknown)
 	{
 		pRequest->pszError = "BUSY";
@@ -3305,7 +3187,7 @@ LRESULT CNetScanDemoDlg::OnSocketPressInkControl(WPARAM wParam, LPARAM lParam)
 		SetEvent(pRequest->hCompletedEvent);
 		return 0;
 	}
-	if (m_pSocketPressInkRequest != NULL || m_bAutoPressInkActive ||
+	if (m_pSocketPressInkRequest != NULL ||
 		m_nEncoderResetToken != 0)
 	{
 		pRequest->nError = 2;
