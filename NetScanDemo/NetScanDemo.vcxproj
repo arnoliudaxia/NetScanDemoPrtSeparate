@@ -198,7 +198,6 @@
     <ClInclude Include="CAirInkDialog.h" />
     <ClInclude Include="CImgLayerSetDlg.h" />
     <ClInclude Include="CLackJetDlg.h" />
-    <ClInclude Include="CMoveCtlDlg.h" />
     <ClInclude Include="CPrtJobDlg.h" />
     <ClInclude Include="CRelaodWaveDlg.h" />
     <ClInclude Include="CSysParamDlg.h" />
@@ -222,7 +221,6 @@
     <ClCompile Include="CAirInkDialog.cpp" />
     <ClCompile Include="CImgLayerSetDlg.cpp" />
     <ClCompile Include="CLackJetDlg.cpp" />
-    <ClCompile Include="CMoveCtlDlg.cpp" />
     <ClCompile Include="CPrtJobDlg.cpp" />
     <ClCompile Include="CRelaodWaveDlg.cpp" />
     <ClCompile Include="CSysParamDlg.cpp" />

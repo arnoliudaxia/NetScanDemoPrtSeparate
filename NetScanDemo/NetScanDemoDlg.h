@@ -160,10 +160,8 @@ public:
 	afx_msg void OnTimer(UINT_PTR nIDEvent);
 	void InitsysParam();
 	void InitSystem();
-	void InitMoveSys();
 	BOOL InitDeviceInfo();
 	void UpdateVTListInfo();
-	afx_msg void OnBnClickedButtonMovctl();
 	afx_msg void OnBnClickedButtonAirInk();
 	afx_msg void OnBnClickedButtonAdibCtl();
 	BOOL m_bEnableInkWacth;

@@ -41,11 +41,6 @@
 #include <afxcontrolbars.h>     // MFC support for ribbons and control bars
 #include "../inc/ryprtapi.h"
 
-//#define RY_MOVE_CTL
-#ifdef RY_MOVE_CTL
-#include "../inc/MoveCtl.h"
-#pragma comment(lib,"../lib/x64/MoveCtl.lib")
-#endif
 #define ZERO_POSITION 0x100000
 
 

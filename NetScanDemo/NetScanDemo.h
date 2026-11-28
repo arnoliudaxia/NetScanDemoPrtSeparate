@@ -14,23 +14,6 @@
 // CNetScanDemoApp:
 // See NetScanDemo.cpp for the implementation of this class
 //
-#define MM_TO_DOT(X,DPI)  (int)(((float)(X*DPI))/25.4+0.45f)
-typedef struct movconfig {
-	float fxSysdpi;
-	float fySysdpi;
-	float fxMovSpd;
-	float fyMovSpd;
-	float fxMovAcc;
-	float fyMovAcc;
-	float fxMovUnit;
-	float fyMovUnit;
-	float fxMovRate;
-	float fyMovRate;
-	float fxIoOption;
-	float fyIoOption;
-	float fMovBuf;
-}MOV_Config;
-
 class CNetScanDemoApp : public CWinApp
 {
 public:
@@ -49,10 +32,6 @@ public:
 	int LoadLayerParam();
 	int LoadJobParam();
 	int LoadCalibrationParam();
-#ifdef  RY_MOVE_CTL
-	int LoadMoveParam();
-	int SaveMoveParam();
-#endif
 	
 // Implementation
 

@@ -12,7 +12,6 @@
 
 // CNetScanDemoApp
 RYUSR_PARAM g_sysParam;
-MOV_Config g_movConfig;
 extern PRTJOB_ITEM g_testJob;
 extern PRTIMG_LAYER g_PrtImgLayer;
 extern RYCalbrationParam g_Calbration;
@@ -88,9 +87,6 @@ BOOL CNetScanDemoApp::InitInstance()
 			break;
 	}
 	m_szAppPath = szAppPath.Left(i + 1);
-#ifdef RY_MOVE_CTL
-	LoadMoveParam();
-#endif
 	//////////////////////
 	CNetScanDemoDlg dlg;
 	dlg.m_szAppPath = m_szAppPath;
@@ -114,9 +110,6 @@ BOOL CNetScanDemoApp::InitInstance()
 	}
 	SaveParam(&g_sysParam);
 	SaveCalibrationParam();
-#ifdef RY_MOVE_CTL
-	SaveMoveParam();
-#endif
 	// Since the dialog has been closed, return FALSE so that we exit the
 	//  application, rather than start the application's message pump.
 	return FALSE;
@@ -176,24 +169,6 @@ int CNetScanDemoApp::LoadParam(LPRYUSR_PARAM lparam)
 	return 0;
 }
 
-#ifdef RY_MOVE_CTL
-int CNetScanDemoApp::SaveMoveParam() {
-	CFile file;
-	CString szParamName = m_szAppPath + _T("\\moveParam.dat");
-	if (!file.Open(szParamName, CFile::modeCreate | CFile::modeWrite))
-		return -1;
-	file.Write(&g_movConfig, sizeof(MOV_Config));
-	file.Close();
-}
-int CNetScanDemoApp::LoadMoveParam() {
-	CFile file;
-	CString szParamName = m_szAppPath + _T("\\moveParam.dat");
-	if (!file.Open(szParamName, CFile::modeRead))
-		return -1;
-	file.Read(&g_movConfig, sizeof(MOV_Config));
-	file.Close();
-}
-#endif
 
 int CNetScanDemoApp::SaveLayerParam(const PRTIMG_LAYER* pLayer)
 {

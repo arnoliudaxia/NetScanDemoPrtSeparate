@@ -129,7 +129,6 @@ void CPngStaticCtrl::OnPaint()
 }
 
 extern RYUSR_PARAM g_sysParam;
-extern MOV_Config g_movConfig;
 PRTJOB_ITEM g_testJob;
 PRTIMG_LAYER g_PrtImgLayer;
 RYCalbrationParam g_Calbration;
@@ -1077,7 +1076,6 @@ BEGIN_MESSAGE_MAP(CNetScanDemoDlg, CDialogEx)
 	ON_EN_CHANGE(IDC_MFC_PRT_FILE_PATH, &CNetScanDemoDlg::OnEnChangeMfcPrtFilePath)
 	ON_WM_DESTROY()
 	ON_WM_TIMER()
-	ON_BN_CLICKED(IDC_BUTTON_MOVCTL, &CNetScanDemoDlg::OnBnClickedButtonMovctl)
 	ON_BN_CLICKED(IDC_BUTTON_AIR_INK, &CNetScanDemoDlg::OnBnClickedButtonAirInk)
 	ON_BN_CLICKED(IDC_BUTTON_ADIB_CTL, &CNetScanDemoDlg::OnBnClickedButtonAdibCtl)
 	ON_BN_CLICKED(IDC_CHECK_INK_WATCH, &CNetScanDemoDlg::OnBnClickedCheckInkWatch)
@@ -1305,16 +1303,6 @@ BOOL CNetScanDemoDlg::PreTranslateMessage(MSG* pMsg)
 	return CDialogEx::PreTranslateMessage(pMsg);
 }
 
-void CNetScanDemoDlg::InitMoveSys() {
-#ifdef RY_MOVE_CTL
-	CString szErr;
-	int nResult = DEM_Initialize(m_szAppPath.GetBuffer(0));
-	if (nResult != 0) {
-		szErr.Format(_T("[%d] >> 连接运动卡失败"), nResult);
-	}
-#endif // RY_MOVE_CTL
-
-}
 void CNetScanDemoDlg::InitSystem()
 {
 	EnableWindow(FALSE);
@@ -1437,9 +1425,6 @@ BOOL CNetScanDemoDlg::OnInitDialog()
 	//  when the application's main window is not a dialog
 	SetIcon(m_hIcon, TRUE);			// Set big icon
 	SetIcon(m_hIcon, FALSE);		// Set small icon
-#ifdef RY_MOVE_CTL
-	InitMoveSys();
-#endif
 	InitSystem();
 	WriteProcessLog(this, _T("程序初始化完成，等待打印任务"));
 	StartSocketServer();
@@ -2194,10 +2179,6 @@ UINT  CNetScanDemoDlg::PrintThread(LPVOID pvoid)
 	clock_t End;
 	char buf[1000] = {0};
 	double cpu_time_used = 0;
-	int nMovBuf = MM_TO_DOT(g_movConfig.fMovBuf, g_movConfig.fxSysdpi);
-	int nDestPos = 0;
-	int ndistance = 0;
-	int nSpd = MM_TO_DOT(g_movConfig.fxMovSpd, g_movConfig.fxSysdpi);
 	clock_t Start4;
 	clock_t Start5;
 	BOOL bAllLayersCompleted = TRUE;
@@ -2354,29 +2335,6 @@ UINT  CNetScanDemoDlg::PrintThread(LPVOID pvoid)
 					continue;
 				if(pPrtPassDes)
 				{
-					//X打印起始位置
-					//pPrtPassDes->nStartEncPos
-					//打印的运动起点计算
-					//正向打印的运动起点(PrtPassDes->bEncPrtDir:true)： nXPos=pPrtPassDes->nStartEncPos-MovBuf(运动缓冲)
-#ifdef RY_MOVE_CTL
-					if (pPrtPassDes->bEncPrtDir) {
-						nDestPos = (int)pPrtPassDes->nStartEncPos + ZERO_POSITION - nMovBuf;
-						ndistance = nDestPos - DEV_GetPrinterEncValue();
-					}
-					else {
-						nDestPos = (int)pPrtPassDes->nStartEncPos + ZERO_POSITION + nMovBuf;
-						ndistance = nDestPos - DEV_GetPrinterEncValue();
-					}
-					DEM_MoveX(FALSE,nSpd,ndistance,TRUE,g_movConfig.fxMovRate);
-					//反向打印的运动起点(PrtPassDes->bEncPrtDir:false)： nXPos=pPrtPassDes->nStartEncPos+MovBuf(运动缓冲)
-					//X运动长度的计算
-					int nMoveLen = pPrtPassDes->nXPrtColumns * pPrtPassDes->fPrtPrecession + nMovBuf * 2;
-#endif
-
-				    //按X编码计算的运动长度L=pPrtPassDes->nXPrtColumns*pPrtPassDes->fPrtPrecession
-					//********************************
-					//运动起点保证：正向打印时  当前编码位置<nXPos ;反向打印时  当前编码位置>nXPos
-					///::OutputDebugString(_T("[RY] Start pass print#######################################"));
 					teststtt = pPrtPassDes->fYMinJetImgPos;
 					cpu_time_used = static_cast<float>(pPrtPassDes->nStpVector);
 					//sprintf(buf,"%s %f","pPrtPassDes->fYMinJetImgPos ",cpu_time_used);
@@ -2397,27 +2355,6 @@ UINT  CNetScanDemoDlg::PrintThread(LPVOID pvoid)
 					
 					const int nDoPassResult = ::IDP_DoPassPrint(pPrtPassDes);
 					WriteProcessLog(pdlg, _T("IDP_DoPassPrint(PASS %d) 返回=%d"), i + 1, nDoPassResult);
-					if(nDoPassResult>0)
-					{
-						//::OutputDebugString(_T("[RY] End pass print######################################"));
-						//当前位置XCURPOS
-						//正向打印的运动长度
-						//负向打印运动目标位置XDEST=nXPos-L-MovBuf
-						//负向打印运动目标位置XDEST=nXPos+L+MovBuf
-						//运动长度 MOV_X(XDEST-XCURPOS); 启动运动
-#ifdef RY_MOVE_CTL
-						DEM_MoveX(!pPrtPassDes->bEncPrtDir, nSpd, nMoveLen, TRUE, g_movConfig.fxMovRate);
-						// 获取打印状态确认打印停止 prtinfo.nPrtState
-						// IDP_GetPrintState(&prtInfo);
-
-#endif
-					}
-					else
-					{
-						//AfxMessageBox("IDP_DoPassPrint eer");
-						//打印错误停止
-						//break;
-					}
 					::OutputDebugString(_T("[RYZ] end IDP_DoPassPrint 44444444444444444444444"));
 
 
@@ -2464,10 +2401,6 @@ UINT  CNetScanDemoDlg::PrintThread(LPVOID pvoid)
 	::IDP_StopPrintJob();
 	IDP_FreeImageLayer(-1);
 	pdlg->FreeLayerData();
-	//DEV_GetPrinterEncValue() - 0x10000;
-#ifdef RY_MOVE_CTL
-	DEM_MoveX(FALSE, nSpd, ndistance, TRUE, g_movConfig.fxMovRate);
-#endif
 
 	pdlg->m_bJobStarted=false;//notify windows
 	pdlg->PostMessage(WM_PRINT_JOB_FINISHED, bAllLayersCompleted ? 1 : 0, 0);
@@ -3003,17 +2936,6 @@ void CNetScanDemoDlg::OnBnClickedButton2()
 	WriteProcessLog(this, _T("按钮操作：已启用闲置自动压墨，每空闲60秒压墨1秒"));
 	UpdateAutoPressInkButton();
 }
-
-#include "CMoveCtlDlg.h"
-void CNetScanDemoDlg::OnBnClickedButtonMovctl()
-{
-	
-#ifdef RY_MOVE_CTL
-	CMoveCtlDlg dlg;
-	dlg.DoModal();
-#endif
-}
-
 
 #include "CAirInkDialog.h"
 void CNetScanDemoDlg::OnBnClickedButtonAirInk()
