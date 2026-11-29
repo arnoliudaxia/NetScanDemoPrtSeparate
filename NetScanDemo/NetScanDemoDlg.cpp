@@ -983,7 +983,7 @@ void InitJobInfo()
 
 void InitCalibrationInfo()
 {
-	ZeroMemory(&g_Calbration, sizeof(PRTJOB_ITEM));
+	ZeroMemory(&g_Calbration, sizeof(g_Calbration));
 	g_Calbration.fPrtXPos = 10;
 	g_Calbration.fPrtYPos = 0;
 	g_Calbration.fStpSize = 0;
