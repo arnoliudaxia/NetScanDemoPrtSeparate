@@ -2150,6 +2150,28 @@ static BOOL WaitForPassEncoder(CNetScanDemoDlg* pDlg, int nLayer, int nPass,
 }
 
 #define DP0(fmt) {TCHAR sOut[256];_stprintf_s(sOut,_T(fmt));OutputDebugString(sOut);} 
+// Query metadata on the print thread; never retain a future SDK pointer.
+static void QueueNextPassPreview(CNetScanDemoDlg* pDlg, int layer, int pass, int count)
+{
+	const int maxLookahead = 8;
+	for (int next = pass + 1; next < count && next - pass <= maxLookahead; ++next)
+	{
+		if (!pDlg->m_bJobStarted)
+			return;
+		const LPPassDataItem item = IDP_GetPassItem(layer, next);
+		if (!item || item->nProcState <= 2 || item->nProcState >= 6)
+			return; // Not ready now: do not wait or skip an unknown PASS.
+		if (item->bIsNullPass)
+			continue;
+		const int step = item->nStpVector;
+		char eventText[128] = {};
+		sprintf_s(eventText, "EVENT PASS_PREVIEW LAYER=%d FROM=%d NEXT=%d TOTAL=%d STEP=%d\r\n",
+			layer + 1, pass + 1, next + 1, count, step);
+		pDlg->QueueSocketEvent(eventText);
+		return;
+	}
+}
+
 UINT  CNetScanDemoDlg::PrintThread(LPVOID pvoid)
 {
 	CNetScanDemoDlg* pdlg = (CNetScanDemoDlg*)pvoid;
@@ -2309,11 +2331,14 @@ UINT  CNetScanDemoDlg::PrintThread(LPVOID pvoid)
 					_T("图层%d PASS %d：通知运动端前ENC=0x%08X (%u)，SDK打印方向=%d，SDK起喷编码位置=%u"),
 					n + 1, i + 1, nReadyEncoder, nReadyEncoder,
 					pPrtPassDes->bEncPrtDir ? 1 : 0, pPrtPassDes->nStartEncPos);
-				pdlg->NotifySocketPassReadyEvent(i + 1, nPassCount,
-					pPrtPassDes->nStpVector, pPrtPassDes->fYMinJetImgPos,
-					pPrtPassDes->bIsNullPass);
-				if (pPrtPassDes->bIsNullPass)
+				const BOOL isNullPass = pPrtPassDes->bIsNullPass;
+				const int stepVector = pPrtPassDes->nStpVector;
+				const float yStart = pPrtPassDes->fYMinJetImgPos;
+				if (isNullPass)
+				{
+					pdlg->NotifySocketPassReadyEvent(i + 1, nPassCount, stepVector, yStart, TRUE);
 					continue;
+				}
 				if(pPrtPassDes)
 				{
 					teststtt = pPrtPassDes->fYMinJetImgPos;
@@ -2336,16 +2361,27 @@ UINT  CNetScanDemoDlg::PrintThread(LPVOID pvoid)
 					
 					const int nDoPassResult = ::IDP_DoPassPrint(pPrtPassDes);
 					WriteProcessLog(pdlg, _T("IDP_DoPassPrint(PASS %d) 返回=%d"), i + 1, nDoPassResult);
+					if (!pdlg->m_bJobStarted)
+						break;
+					if (nDoPassResult < 0)
+					{
+						char eventText[96] = {};
+						sprintf_s(eventText, "EVENT PASS_ARM_FAILED LAYER=%d CURRENT=%d\r\n", n + 1, i + 1);
+						pdlg->QueueSocketEvent(eventText);
+						pdlg->m_bJobStarted = false;
+						break;
+					}
+					pdlg->NotifySocketPassReadyEvent(i + 1, nPassCount, stepVector, yStart, FALSE);
 					::OutputDebugString(_T("[RYZ] end IDP_DoPassPrint 44444444444444444444444"));
 
 
 
 					// 依次等待越过正向门槛、返回零位左侧；每秒输出当前编码和采样范围。
-					if (!WaitForPassEncoder(pdlg, n + 1, i + 1, TRUE) ||
-						!WaitForPassEncoder(pdlg, n + 1, i + 1, FALSE))
-					{
+					if (!WaitForPassEncoder(pdlg, n + 1, i + 1, TRUE))
 						break;
-					}
+					QueueNextPassPreview(pdlg, n, i, nPassCount);
+					if (!WaitForPassEncoder(pdlg, n + 1, i + 1, FALSE))
+						break;
 					WriteProcessLog(pdlg, _T("图层%d PASS %d：编码器往返确认完成，准备处理下一PASS"),
 						n + 1, i + 1);
 				}
