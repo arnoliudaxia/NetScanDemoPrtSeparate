@@ -12,6 +12,7 @@ int main()
     std::string error;
     CHECK(FolderPrintConfigParser::Parse("{}", config, error));
     CHECK(!config.HasOverrides());
+    CHECK(config.EffectiveLayerCount(1) == 1 && config.EffectiveLayerCount(3) == 3);
     CHECK(FolderPrintConfigParser::Parse("\xEF\xBB\xBF{}", config, error));
     CHECK(!config.HasOverrides());
     CHECK(FolderPrintConfigParser::Parse(
@@ -30,9 +31,23 @@ int main()
     CHECK(config.xdpi == 1200 && config.ydpi == 300 && config.inkRatio == 2);
     CHECK(config.hasFeatherLevel && config.featherLevel == 3);
 
+    CHECK(FolderPrintConfigParser::Parse(R"({"repeatLayerNum":1})", config, error));
+    CHECK(config.EffectiveLayerCount(1) == 1);
+    CHECK(FolderPrintConfigParser::Parse(R"({"repeatLayerNum":4})", config, error));
+    CHECK(!config.HasOverrides());
+    CHECK(config.EffectiveLayerCount(0) == 0);
+    CHECK(config.EffectiveLayerCount(1) == 4);
+    CHECK(config.EffectiveLayerCount(2) == 2);
+    CHECK(FolderPrintConfigParser::Parse(
+        R"({"repeatLayerNum":1000,"featherLevel":3})", config, error));
+    CHECK(config.HasOverrides() && config.EffectiveLayerCount(1) == 1000);
+
     for (const char* invalid : {R"({"featherLevel":7})", R"({"featherLevel":-1})",
          R"({"featherLevel":1.5})", R"({"featherLevel":"L3"})",
          R"({"inkRatio":0})", R"({"ydpi":0})", R"({"xdpi":1e999})",
+         R"({"repeatLayerNum":0})", R"({"repeatLayerNum":-1})",
+         R"({"repeatLayerNum":1001})", R"({"repeatLayerNum":2.5})",
+         R"({"repeatLayerNum":"4"})", R"({"repeatLayerNum":true})",
          R"({"unknown":1})", "[]", R"({"featherLevel":})"})
     {
         CHECK(!FolderPrintConfigParser::Parse(invalid, config, error));

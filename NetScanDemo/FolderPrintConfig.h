@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstddef>
 #include <string>
 #include <nlohmann/json.hpp>
 
@@ -16,12 +17,19 @@ struct FolderPrintConfig
     long ydpi;
     unsigned int inkRatio;
     unsigned int featherLevel;
+    static constexpr int MaxRepeatLayerNum = 1000;
+    int repeatLayerNum;
 
     FolderPrintConfig()
         : hasXDpi(false), hasYDpi(false), hasInkRatio(false), hasFeatherLevel(false),
-          xdpi(0), ydpi(0), inkRatio(0), featherLevel(0) {}
+          xdpi(0), ydpi(0), inkRatio(0), featherLevel(0), repeatLayerNum(1) {}
 
     bool HasOverrides() const { return hasXDpi || hasYDpi || hasInkRatio || hasFeatherLevel; }
+
+    std::size_t EffectiveLayerCount(std::size_t folderCount) const
+    {
+        return folderCount == 1 ? static_cast<std::size_t>(repeatLayerNum) : folderCount;
+    }
 };
 
 class FolderPrintConfigParser
@@ -74,7 +82,17 @@ public:
                 parsed.featherLevel = static_cast<unsigned int>(value);
                 parsed.hasFeatherLevel = true;
             }
-            else return Fail(error, "Only xdpi, ydpi, inkRatio and featherLevel settings are supported.");
+            else if (key == "repeatLayerNum")
+            {
+                if (!IntegerInRange(value, 1, FolderPrintConfig::MaxRepeatLayerNum))
+                {
+                    error = "repeatLayerNum must be an integer in [1, " +
+                        std::to_string(FolderPrintConfig::MaxRepeatLayerNum) + "].";
+                    return false;
+                }
+                parsed.repeatLayerNum = static_cast<int>(value);
+            }
+            else return Fail(error, "Only xdpi, ydpi, inkRatio, featherLevel and repeatLayerNum settings are supported.");
         }
         result = parsed;
         error.clear();

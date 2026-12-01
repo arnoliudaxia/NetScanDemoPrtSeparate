@@ -147,7 +147,8 @@ public:
 	void UpdateSinglePassProgress(const PrtRunInfo& prtInfo);
 	void UpdateImageInfo2();
 	afx_msg void OnEnChangeMfcPrtFilePath();
-	BOOL ApplyFolderPrintConfig(const CString& szRootPath, CString& szError);
+	BOOL ApplyFolderPrintConfig(const CString& szRootPath, CString& szError,
+		FolderPrintConfig* pJobConfig = nullptr);
 	void RestoreFolderPrintConfig();
 	void UpdatePreviewImageInfo();
 	BOOL ScanPrintRoot(const CString& szRootPath, CString& szError);

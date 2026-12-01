@@ -1656,12 +1656,20 @@ void CNetScanDemoDlg::OnBnClickedButtonStartjob()
 			return;
 		}
 		// 每次启动重新读取，支持同目录再次打印及选择目录后修改配置。
-		if (!ApplyFolderPrintConfig(m_szPrtFile, szErr))
+		FolderPrintConfig jobConfig;
+		if (!ApplyFolderPrintConfig(m_szPrtFile, szErr, &jobConfig))
 		{
 			AfxMessageBox(szErr);
 			return;
 		}
 
+		const size_t nEffectiveLayerCount = jobConfig.EffectiveLayerCount(m_PrintLayers.size());
+		if (nEffectiveLayerCount > m_PrintLayers.size())
+		{
+			// Reuse only the folder metadata; each copy is read and printed as its own layer.
+			const PrintLayerFolder source = m_PrintLayers.front();
+			m_PrintLayers.resize(nEffectiveLayerCount, source);
+		}
 		m_nJobImgLayerCnts = static_cast<int>(m_PrintLayers.size());
 		WriteProcessLog(this, _T("文件夹检查完成：图层数=%d"), m_nJobImgLayerCnts);
 		UpdateImageInfo2();
@@ -2632,10 +2640,13 @@ void CNetScanDemoDlg::OnBnClickedButtonResetEncoder()
 		AfxMessageBox(_T("编码器复位失败。"));
 }
 
-BOOL CNetScanDemoDlg::ApplyFolderPrintConfig(const CString& szRootPath, CString& szError)
+BOOL CNetScanDemoDlg::ApplyFolderPrintConfig(const CString& szRootPath, CString& szError,
+	FolderPrintConfig* pJobConfig)
 {
 	// 只能在UI空闲时切换覆盖；先恢复，避免目录B继承目录A的临时值。
 	RestoreFolderPrintConfig();
+	if (pJobConfig != nullptr)
+		*pJobConfig = FolderPrintConfig();
 	CString szConfigPath = szRootPath;
 	szConfigPath.Trim();
 	szConfigPath.TrimRight(_T("\\/"));
@@ -2695,6 +2706,8 @@ BOOL CNetScanDemoDlg::ApplyFolderPrintConfig(const CString& szRootPath, CString&
 		szError.Format(_T("读取文件夹配置失败：\r\n%s"), static_cast<LPCTSTR>(szConfigPath));
 		return FALSE;
 	}
+	if (pJobConfig != nullptr)
+		*pJobConfig = config;
 	if (!config.HasOverrides())
 		return TRUE;
 
